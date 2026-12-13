@@ -1,0 +1,30 @@
+[workspace]
+name = "dmx-via-uart"
+version = "0.1.0"
+description = "DMX512 with an FTDI FT232R USB-UART and RS485, tested with a generic 8x RGBW LED par"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64"]
+
+[dependencies]
+python = "3.12.*"
+# You do not need a DMX library. An FTDI with an RS485 transceiver (Enttec
+# Open DMX type) is a UART at 250000 baud 8N2 with a BREAK before each frame.
+# pyserial can send the BREAK (break_condition). Libraries such as
+# DMXEnttecPro are for the Enttec *Pro* (with its own microcontroller).
+# They do not work with this adapter.
+pyserial = "*"
+
+[tasks]
+# Color test on channels 1..6.
+test = "python dmx_test.py"
+# Test channel 7 (function/mode) and 8 (speed), 6 seconds for each step.
+test78 = "python dmx_test.py --test78 --step 6"
+# Channel 7 from 0 to 255 in steps of 5, 3 seconds for each step.
+# Only a part: pixi run sweep7 100 160
+sweep7 = "python dmx_test.py --step 3 --sweep7"
+# Set each channel 1..8 to 255, one at a time.
+scan = "python dmx_test.py --scan"
+# Your own values, for example: pixi run set 255 255 0 0 0 0
+set = "python dmx_test.py --set"
+# All channels to 0 (light off, DMX signal on).
+off = "python dmx_test.py --set 0 0 0 0 0 0 0 0"
