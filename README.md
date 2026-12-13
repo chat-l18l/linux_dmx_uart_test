@@ -5,6 +5,69 @@ It uses a USB-UART adapter and Python.
 
 Language note: this file uses ASD-STE100 Simplified Technical English.
 
+## Why this project
+
+This project is a preparation for the next project: a Raspberry Pi Pico that sends DMX.
+
+Before you write firmware for the Pico, you must know that the other parts operate correctly:
+
+- the light,
+- the cable and the connectors,
+- the termination of the line.
+
+This project uses a known transmitter: a PC, an FTDI adapter and a tested Python script.
+If the light operates with this transmitter, the light, the cable and the termination are good.
+Then, if the Pico does not operate, the cause is in the Pico part (hardware or firmware).
+You do not have to look at all parts at the same time.
+
+This method is "divide and conquer": make one part known-good, then add the next part.
+
+## How we work
+
+Many online tutorials show a fast result first and explain later, or never.
+That can be fun for a first start. But when something does not operate,
+you do not know where to look. Then it is easy to say "the cable is bad",
+and to change parts and solder again without a reason.
+
+In the higher semesters, we expect that you work as an engineer.
+We think that you can do this, and this project helps you to practise it.
+
+### Work step by step
+
+Keep a log book. For each problem, write down these items:
+
+| Item | Question | Example from this project |
+|---|---|---|
+| Known | What do I know? How do I know it (measurement, datasheet)? | The adapter is an FT232RL. `lsusb` shows it. |
+| Assumption | What do I think, but did not make sure of? | "The adapter has no terminator." |
+| Hypothesis | Which statement can I test? | "The resistance between A+ and B− on the adapter is more than 1 kΩ." |
+| Test | Which measurement proves or disproves the hypothesis? | Multimeter between A+ and B−, power off. |
+| Result | What did I measure? What is my conclusion? | 120 Ω. The hypothesis is wrong: the adapter has a terminator. |
+
+The example in the table is real. Our first assumption was wrong. A measurement of 10 seconds found it.
+This is normal. A wrong assumption is not a problem. An assumption that you do not test is a problem.
+
+Rules:
+
+1. Change one item at a time. Then measure again.
+2. Write down the result, also when the result is "no change".
+3. Do not change a part (cable, connector, component) without a measurement that shows a defect.
+4. A web search can give an idea. It is not a measurement. Write down the source, then make sure with a test.
+
+### Use the instruments
+
+You have the instruments. Use them before you change hardware or code.
+
+| Instrument | Use it to |
+|---|---|
+| Multimeter | Measure continuity of the cable, pin to pin. Measure the termination (section 3.4). |
+| Oscilloscope | Look at the differential signal between Data+ and Data−. Look for reflections, slow edges and noise. |
+| Logic analyzer | Decode the DMX frames. Measure the BREAK, the MARK AFTER BREAK, the baud rate and the frame rate. Compare with the standard. |
+
+For the logic analyzer, [sigrok PulseView](https://sigrok.org/wiki/PulseView) has a DMX512 decoder.
+Connect the logic analyzer to Data+ and GND, or to the UART TX signal before the RS485 transceiver.
+Measure the signal of this project first. Then you have a reference for the Pico.
+
 ## 1. What you need
 
 | Item | Description |
@@ -375,12 +438,36 @@ dmx.set_many([255, 0, 0, 255])  # all channels, other channels go to 0
 
 ## 9. Troubleshooting
 
+### 9.1 Find a fault step by step
+
+Do the steps in this sequence. Start at the light and go back to the software.
+Do not go to the next step before the current step is correct. Write down each result.
+
+| Step | Check | How | Correct result |
+|---|---|---|---|
+| 1 | Light has power | Look at the display | Display shows `d001` |
+| 2 | Light operates alone | Use the internal program of the light (menu) | LEDs come on |
+| 3 | DMX address | Look at the display | `d001` (or the address in your code) |
+| 4 | Cable continuity | Multimeter, pin to pin, cable not connected | Pin 1–1, 2–2, 3–3 less than 1 Ω. No connection between pins |
+| 5 | Polarity | Multimeter, adapter to XLR | A+ to pin 3, B− to pin 2, GND to pin 1 |
+| 6 | Termination | Multimeter between pin 2 and pin 3, power off (section 3.4) | Approximately 60 Ω or 120 Ω |
+| 7 | Computer finds the adapter | `ls -l /dev/serial/by-id/` | Line with `FTDI_FT232R_USB_UART` |
+| 8 | Adapter sends | TXD LED on the adapter | LED flashes or is on |
+| 9 | Signal on the line | Oscilloscope between Data+ and Data− | Square signal, approximately ±2 V or more, clean edges |
+| 10 | DMX timing | Logic analyzer with DMX512 decoder | BREAK ≥ 88 µs, MARK AFTER BREAK ≥ 8 µs, 250 kbit/s, 2 stop bits, start code 0 |
+| 11 | Channel values | Logic analyzer, decoded frame | Values are the same as in your code |
+
+If all steps are correct and the light does not operate, the cause is in the light or in its settings.
+
+### 9.2 Known problems
+
+
 | Problem | Possible cause | Action |
 |---|---|---|
 | `Permission denied` on the port | User is not in `dialout` | Do step 2 of section 3.5 |
 | Port not found | Adapter not connected, or adapter has an other name | Do `ls /dev/serial/by-id/`. Use `--port` with the correct path |
 | Wrong adapter used | More than one USB-UART connected | Use `--port /dev/serial/by-id/usb-FTDI_...` |
-| Light stays off | A and B wires interchanged | Interchange the A and B wires |
+| Light stays off | A and B wires interchanged | Measure continuity: A+ to XLR pin 3, B− to XLR pin 2. Then correct the wires |
 | Light stays off | Wrong address on the light | Set the address to `d001` |
 | Light shows its own program | Channel 7 is not 0 | Set channel 7 to 0 |
 | Light flickers or changes color at random | No terminator, long cable | Put a 120 Ω terminator at the DMX OUT of the last light (section 3.3) |
