@@ -20,67 +20,9 @@ Usage:
 """
 
 import argparse
-import threading
 import time
 
-import serial
-
-# Same device as /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_<serial>-if00-port0.
-# Use --port with the by-id path if you have more than one USB-UART.
-DEFAULT_PORT = "/dev/ttyUSB0"
-
-
-class DmxUniverse:
-    def __init__(self, port: str, channels: int = 512):
-        self.ser = serial.Serial(
-            port,
-            baudrate=250000,
-            bytesize=serial.EIGHTBITS,
-            parity=serial.PARITY_NONE,
-            stopbits=serial.STOPBITS_TWO,
-        )
-        self.data = bytearray(channels)
-        self.lock = threading.Lock()
-        self.running = True
-        self.thread = threading.Thread(target=self._loop, daemon=True)
-        self.thread.start()
-
-    def set(self, channel: int, value: int) -> None:
-        """Set one channel. The first channel is 1, as on the light."""
-        with self.lock:
-            self.data[channel - 1] = max(0, min(255, value))
-
-    def set_many(self, values: dict[int, int] | list[int]) -> None:
-        """Set all channels. Channels that are not given go to 0."""
-        if isinstance(values, list):
-            values = {i + 1: v for i, v in enumerate(values)}
-        with self.lock:
-            self.data[:] = bytes(len(self.data))
-            for ch, v in values.items():
-                self.data[ch - 1] = max(0, min(255, v))
-
-    def _send_frame(self) -> None:
-        with self.lock:
-            frame = b"\x00" + bytes(self.data)  # start code 0x00 + channels
-        self.ser.break_condition = True
-        time.sleep(0.0002)  # BREAK, much longer than 88 us
-        self.ser.break_condition = False
-        time.sleep(0.00002)  # MARK AFTER BREAK
-        self.ser.write(frame)
-        self.ser.flush()  # wait until all bytes are on the line
-
-    def _loop(self) -> None:
-        while self.running:
-            self._send_frame()
-            time.sleep(0.002)
-
-    def close(self) -> None:
-        """Set all channels to 0, then stop the signal."""
-        self.set_many({})
-        time.sleep(0.1)  # send some frames with zeros
-        self.running = False
-        self.thread.join()
-        self.ser.close()
+from dmx import DEFAULT_PORT, DmxUniverse
 
 
 # (description, values for channel 1..8)

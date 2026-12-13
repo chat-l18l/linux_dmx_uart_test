@@ -200,20 +200,85 @@ pixi run sweep7 100 160
 
 ## 8. Use the code in your program
 
-```python
-import time
-from dmx_test import DmxUniverse, DEFAULT_PORT
+The file `dmx.py` has three classes:
 
-dmx = DmxUniverse(DEFAULT_PORT)
-dmx.set(1, 255)   # master dimmer full
-dmx.set(2, 255)   # red full
-time.sleep(5)
-dmx.close()       # set all channels to 0 and stop
+| Class | Description |
+|---|---|
+| `DmxUniverse` | Sends the 512 DMX channels continuously |
+| `DmxFixture` | Gives names to the channels of one light at a DMX address |
+| `RgbwPar8` | The RGBW light of this project (8-channel mode) |
+
+### 8.1 Run the demo
+
+```bash
+pixi run demo
 ```
 
-- `set(channel, value)` changes one channel. The first channel is 1.
-- `set_many([...])` sets all channels. Channels that are not in the list go to 0.
-- `close()` sets all channels to 0 and stops the signal.
+The demo shows some colors, a dimmer fade, the strobe and an internal program.
+
+### 8.2 Control the light with channel names
+
+```python
+import time
+from dmx import DmxUniverse, RgbwPar8
+
+with DmxUniverse() as dmx:            # default port: /dev/ttyUSB0
+    par = RgbwPar8(dmx, address=1)    # address 1 = d001 on the display
+    par.color(red=255, blue=255)      # purple, full dimmer
+    time.sleep(2)
+    par.set(dimmer=60)                # change one channel by its name
+    time.sleep(2)
+    par.strobe(200)                   # strobe: 0 = off, 1 to 255 = slow to fast
+    time.sleep(2)
+    print(par)                        # show all channel values
+# At the end of the "with" block, all channels go to 0 and the signal stops.
+```
+
+Methods of `RgbwPar8`:
+
+| Method | Description |
+|---|---|
+| `color(red, green, blue, white, dimmer=255)` | Set a fixed color. Strobe off, manual mode |
+| `set(name=value, ...)` | Set one or more channels by name |
+| `get(name)` | Get the value of one channel |
+| `strobe(speed)` | 0 = no strobe, 1 to 255 = slow to fast |
+| `program(mode, speed=128)` | Start an internal program (channel 7) |
+| `off()` | Set all channels of the light to 0 |
+| `state()` | Get all channel values as a dictionary |
+
+Channel names: `dimmer`, `red`, `green`, `blue`, `white`, `strobe`, `mode`, `speed`.
+
+### 8.3 Use more lights
+
+Give each light a different address. The 8-channel light uses 8 channels.
+Thus, the second light starts at address 9:
+
+```python
+left = RgbwPar8(dmx, address=1)    # display: d001
+right = RgbwPar8(dmx, address=9)   # display: d009
+```
+
+Connect DMX OUT of the first light to DMX IN of the second light.
+
+### 8.4 Add a different light
+
+Make a subclass of `DmxFixture`. Give the channel names and the offsets.
+The first channel of the light has offset 0.
+
+```python
+from dmx import DmxFixture
+
+class RgbPar4(DmxFixture):
+    CHANNELS = {"red": 0, "green": 1, "blue": 2, "dimmer": 3}
+```
+
+### 8.5 Use the channel numbers directly
+
+```python
+dmx.set(1, 255)          # one channel (the first channel is 1)
+dmx.update({2: 255, 4: 255})  # some channels, other channels do not change
+dmx.set_many([255, 0, 0, 255])  # all channels, other channels go to 0
+```
 
 ## 9. Troubleshooting
 
@@ -232,7 +297,8 @@ dmx.close()       # set all channels to 0 and stop
 | File | Description |
 |---|---|
 | `pixi.toml` | Project settings, dependencies and tasks |
-| `dmx_test.py` | DMX class and test script |
+| `dmx.py` | DMX classes: `DmxUniverse`, `DmxFixture`, `RgbwPar8` |
+| `dmx_test.py` | Test script for the channels |
 | `README.md` | This document |
 | `LICENSE` | MIT license |
 | `pixi.lock` | Exact versions of the installed packages |

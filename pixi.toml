@@ -15,6 +15,8 @@ python = "3.12.*"
 pyserial = "*"
 
 [tasks]
+# Demo of the RgbwPar8 class in dmx.py (colors, dimmer fade, strobe, program).
+demo = "python dmx.py"
 # Color test on channels 1..6.
 test = "python dmx_test.py"
 # Test channel 7 (function/mode) and 8 (speed), 6 seconds for each step.
